@@ -41,6 +41,51 @@ CITY_ALIASES = {
     "екат": "Екатеринбург"
 }
 
+PRICES = {
+    frozenset(["Екатеринбург", "Челябинск"]): 1000,
+    frozenset(["Екатеринбург", "Южноуральск"]): 1600,
+    frozenset(["Екатеринбург", "Магнитогорск"]): 3000,
+    frozenset(["Екатеринбург", "Сибай"]): 3000,
+    frozenset(["Екатеринбург", "Баймак"]): 3300,
+    frozenset(["Челябинск", "Южноуральск"]): 600,
+    frozenset(["Челябинск", "Магнитогорск"]): 2000,
+    frozenset(["Баландино", "Магнитогорск"]): 2300,
+    frozenset(["Челябинск", "Сибай"]): 2000,
+    frozenset(["Баландино", "Сибай"]): 2300,
+    frozenset(["Челябинск", "Баймак"]): 2300,
+    frozenset(["Баландино", "Баймак"]): 2600,
+    frozenset(["Южноуральск", "Магнитогорск"]): 1100,
+    frozenset(["Южноуральск", "Сибай"]): 1500,
+    frozenset(["Южноуральск", "Баймак"]): 1800,
+    frozenset(["Магнитогорск", "Сибай"]): 500,
+    frozenset(["Магнитогорск", "Баймак"]): 800,
+    frozenset(["Сибай", "Баймак"]): 300,
+}
+
+PRICE_TEXT = (
+    "💸 Цены за место\n\n"
+    "Екатеринбург ↔ Челябинск — 1 000 ₽\n"
+    "Екатеринбург ↔ Южноуральск — 1 600 ₽\n"
+    "Екатеринбург ↔ Магнитогорск — 3 000 ₽\n"
+    "Екатеринбург ↔ Сибай — 3 000 ₽\n"
+    "Екатеринбург ↔ Баймак — 3 300 ₽\n\n"
+    "Челябинск ↔ Южноуральск — 600 ₽\n"
+    "Челябинск ↔ Магнитогорск — 2 000 ₽ (аэропорт Баландино — 2 300 ₽)\n"
+    "Челябинск ↔ Сибай — 2 000 ₽ (аэропорт Баландино — 2 300 ₽)\n"
+    "Челябинск ↔ Баймак — 2 300 ₽ (аэропорт Баландино — 2 600 ₽)\n\n"
+    "Южноуральск ↔ Магнитогорск — 1 100 ₽\n"
+    "Южноуральск ↔ Сибай — 1 500 ₽\n"
+    "Южноуральск ↔ Баймак — 1 800 ₽\n\n"
+    "Магнитогорск ↔ Сибай — 500 ₽\n"
+    "Магнитогорск ↔ Баймак — 800 ₽\n\n"
+    "Сибай ↔ Баймак — 300 ₽\n\n"
+    "• Цены на посылки ориентировочные:\n"
+    "✉️ конверт/документы — 500 ₽\n"
+    "👜 сумка/пакет — 800 ₽\n"
+    "🧳 чемодан/крупный груз — 1 500–2 000 ₽\n"
+    "• При заказе машины целиком цена умножается на количество мест."
+)
+
 SEATS = [
     "1 человек", "2 человека", "3 человека", "4 человека",
     "5 человек", "6 человек", "7 человек", "8 человек",
@@ -48,6 +93,25 @@ SEATS = [
 ]
 
 PHONE_RE = re.compile(r'^(\+7|7|8)\d{10}$')
+
+
+def get_trip_price_info(p_from, p_to, seats_str):
+    base_price = PRICES.get(frozenset([p_from, p_to]))
+    if not base_price:
+        return None
+    if seats_str == "Легковая":
+        total = base_price * 4
+        return "{} ₽ (4 места × {} ₽)".format(total, base_price)
+    if seats_str == "Минивэн":
+        return "от {} ₽ (цена за место {} ₽ × кол-во мест)".format(base_price * 6, base_price)
+    try:
+        count = int(seats_str.split()[0])
+        total = base_price * count
+        if count == 1:
+            return "{} ₽".format(total)
+        return "{} ₽ ({} × {} ₽)".format(total, count, base_price)
+    except Exception:
+        return "{} ₽ за место".format(base_price)
 
 
 def init_db():
@@ -95,6 +159,7 @@ def main_kb():
     kb.add_line()
     kb.add_button("📦 Отправить посылку", color=VkKeyboardColor.SECONDARY)
     kb.add_line()
+    kb.add_button("💸 Прайс", color=VkKeyboardColor.SECONDARY)
     kb.add_button("🚗 Я водитель", color=VkKeyboardColor.POSITIVE)
     return kb.get_keyboard()
 
@@ -218,13 +283,29 @@ def broadcast_order(cursor, order_id):
         return
     o_type, p_from, p_to, p_seats, p_day, p_time = o
     if o_type == 'package':
-        order_text = "📦 НОВАЯ ПОСЫЛКА №{}!\n\n📍 Откуда: {}\n🎯 Куда: {}\n📦 Что везём: {}\n📅 Дата: {}\n🕐 Время: {}\n\n⚠️ Номер телефона будет доступен после нажатия кнопки!".format(
-            order_id, p_from, p_to, p_seats, p_day, p_time
-        )
+        order_text = (
+            "📦 НОВАЯ ПОСЫЛКА №{}!\n\n"
+            "📍 Откуда: {}\n"
+            "🎯 Куда: {}\n"
+            "📦 Что везём: {}\n"
+            "📅 Дата: {}\n"
+            "🕐 Время: {}\n"
+            "💸 Ориентировочно: ✉️ 500 ₽ | 👜 800 ₽ | 🧳 1500–2000 ₽\n\n"
+            "⚠️ Номер телефона будет доступен после нажатия кнопки!"
+        ).format(order_id, p_from, p_to, p_seats, p_day, p_time)
     else:
-        order_text = "📢 НОВЫЙ ЗАКАЗ №{}!\n\n📍 Откуда: {}\n🎯 Куда: {}\n👥 Детали: {}\n📅 Дата: {}\n🕐 Время: {}\n\n⚠️ Номер телефона будет доступен после нажатия кнопки!".format(
-            order_id, p_from, p_to, p_seats, p_day, p_time
-        )
+        price_info = get_trip_price_info(p_from, p_to, p_seats)
+        price_line = "💸 Стоимость: {}\n".format(price_info) if price_info else ""
+        order_text = (
+            "📢 НОВЫЙ ЗАКАЗ №{}!\n\n"
+            "📍 Откуда: {}\n"
+            "🎯 Куда: {}\n"
+            "👥 Детали: {}\n"
+            "{}"
+            "📅 Дата: {}\n"
+            "🕐 Время: {}\n\n"
+            "⚠️ Номер телефона будет доступен после нажатия кнопки!"
+        ).format(order_id, p_from, p_to, p_seats, price_line, p_day, p_time)
 
     cursor.execute("SELECT user_id FROM drivers WHERE user_id NOT IN (SELECT user_id FROM blacklist)")
     for (driver_id,) in cursor.fetchall():
@@ -334,6 +415,10 @@ def handle_message(user_id, text, payload):
             send_msg(user_id, "Здравствуйте! Это ТИЗ. Выберите действие:", main_kb())
             return
 
+        if text == "💸 Прайс" or text_lower in ["прайс", "цены", "цена", "стоимость", "тарифы"]:
+            send_msg(user_id, PRICE_TEXT, main_kb())
+            return
+
         if text == "🚗 Я водитель" or text_lower in ["водитель", "я водитель"]:
             cursor.execute("INSERT OR IGNORE INTO drivers (user_id) VALUES (?)", (user_id,))
             conn.commit()
@@ -394,7 +479,13 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='get_seats' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Сколько вас поедет?\nЕсли хотите заказать машину целиком — нажмите «Легковая» или «Минивэн».", seats_kb())
+            base_price = PRICES.get(frozenset([from_city, city]))
+            price_hint = "\n💸 Цена по маршруту {} ↔ {}: {} ₽ за место.".format(from_city, city, base_price) if base_price else ""
+            send_msg(
+                user_id,
+                "Сколько вас поедет?{}\nЕсли хотите заказать машину целиком — нажмите «Легковая» или «Минивэн» (цена умножается на количество мест).".format(price_hint),
+                seats_kb()
+            )
             return
 
         if step == 'get_to_manual':
@@ -409,7 +500,13 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='get_seats' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Сколько вас поедет?\nЕсли хотите заказать машину целиком — нажмите «Легковая» или «Минивэн».", seats_kb())
+            base_price = PRICES.get(frozenset([from_city, city]))
+            price_hint = "\n💸 Цена по маршруту {} ↔ {}: {} ₽ за место.".format(from_city, city, base_price) if base_price else ""
+            send_msg(
+                user_id,
+                "Сколько вас поедет?{}\nЕсли хотите заказать машину целиком — нажмите «Легковая» или «Минивэн» (цена умножается на количество мест).".format(price_hint),
+                seats_kb()
+            )
             return
 
         if step == 'get_seats':
@@ -418,7 +515,11 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET seats=?, step='get_day' WHERE user_id=?", (text, user_id))
             conn.commit()
-            send_msg(user_id, "КОГДА ВЫ ХОТИТЕ ПОЕХАТЬ?\nНапишите дату (например: 12.11.2026 или 12 11 2026):", keyboard=cancel_kb())
+            cursor.execute("SELECT point_from, point_to FROM passengers WHERE user_id=?", (user_id,))
+            (from_city, to_city) = cursor.fetchone()
+            price_info = get_trip_price_info(from_city, to_city, text)
+            price_msg = "💸 Ориентировочная стоимость: {}\n\n".format(price_info) if price_info else ""
+            send_msg(user_id, "{}КОГДА ВЫ ХОТИТЕ ПОЕХАТЬ?\nНапишите дату (например: 12.11.2026 или 12 11 2026):".format(price_msg), keyboard=cancel_kb())
             return
 
         if step == 'get_day':
@@ -507,7 +608,12 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='pkg_desc' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):", keyboard=cancel_kb())
+            send_msg(
+                user_id,
+                "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):\n"
+                "💸 Ориентировочные цены: ✉️ конверт — 500 ₽ | 👜 сумка — 800 ₽ | 🧳 чемодан — 1500–2000 ₽",
+                keyboard=cancel_kb()
+            )
             return
 
         if step == 'pkg_to_manual':
@@ -522,7 +628,12 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='pkg_desc' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):", keyboard=cancel_kb())
+            send_msg(
+                user_id,
+                "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):\n"
+                "💸 Ориентировочные цены: ✉️ конверт — 500 ₽ | 👜 сумка — 800 ₽ | 🧳 чемодан — 1500–2000 ₽",
+                keyboard=cancel_kb()
+            )
             return
 
         if step == 'pkg_desc':
