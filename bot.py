@@ -17,12 +17,13 @@ vk_session = VkApi(token=TOKEN)
 vk = vk_session.get_api()
 
 default_kb = "Сибай, Магнитогорск, Челябинск, Тюмень, Сургут, Новый Уренгой"
-default_extra = "Баймак, Кизильское, Агаповка, Пласт, Южноуральск, Баландино, Рощино, Тобольск, Пыть-Ях, Нефтеюганск, Ноябрьск, Губкинский, Пурпе, Тарко-Сале, Коротчаево"
+default_extra = "Баймак, Кизильское, Агаповка, Пласт, Южноуральск, Екатеринбург, Баландино, Рощино, Тобольск, Пыть-Ях, Нефтеюганск, Ноябрьск, Губкинский, Пурпе, Тарко-Сале, Коротчаево"
 
 CITIES_KB = [c.strip() for c in os.environ.get('CITIES_KB', default_kb).split(',') if c.strip()]
 EXTRA_CITIES = [c.strip() for c in os.environ.get('EXTRA_CITIES', default_extra).split(',') if c.strip()]
 ALL_CITIES = CITIES_KB + EXTRA_CITIES
 CITIES_STR = ", ".join(ALL_CITIES)
+EXTRA_CITIES_STR = ", ".join(EXTRA_CITIES)
 
 CITY_ALIASES = {
     "кизил": "Кизильское",
@@ -342,49 +343,49 @@ def handle_message(user_id, text, payload):
         if text == "🚕 Заказать" or text_lower in ["такси", "заказать"]:
             cursor.execute("INSERT OR REPLACE INTO passengers (user_id, step) VALUES (?, 'get_from')", (user_id,))
             conn.commit()
-            send_msg(user_id, "Откуда вы едете?\nВыберите из кнопок или напишите: {}.".format(CITIES_STR), cities_kb())
+            send_msg(user_id, "Откуда вы едете?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if text == "📦 Отправить посылку" or text_lower in ["посылка", "отправить посылку"]:
             cursor.execute("INSERT OR REPLACE INTO passengers (user_id, step) VALUES (?, 'pkg_from')", (user_id,))
             conn.commit()
-            send_msg(user_id, "Откуда отправить посылку?\nВыберите из кнопок или напишите: {}.".format(CITIES_STR), cities_kb())
+            send_msg(user_id, "Откуда отправить посылку?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'get_from':
             if text == "✍️ Другой город":
                 cursor.execute("UPDATE passengers SET step='get_from_manual' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "Напишите название города из списка: {}.".format(CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "Напишите название города из списка: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(CITIES_STR), cities_kb())
+                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(EXTRA_CITIES_STR), cities_kb())
                 return
             cursor.execute("UPDATE passengers SET point_from=?, step='get_to' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Куда вы едете?\nВыберите из кнопок или напишите: {}.".format(CITIES_STR), cities_kb())
+            send_msg(user_id, "Куда вы едете?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'get_from_manual':
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Такого города нет. Выберите из кнопок или напишите один из: {}.".format(CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "❌ Такого города нет. Доступные для ввода города: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             cursor.execute("UPDATE passengers SET point_from=?, step='get_to' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Куда вы едете?\nВыберите из кнопок или напишите: {}.".format(CITIES_STR), cities_kb())
+            send_msg(user_id, "Куда вы едете?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'get_to':
             if text == "✍️ Другой город":
                 cursor.execute("UPDATE passengers SET step='get_to_manual' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "Напишите название города из списка: {}.".format(CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "Напишите название города из списка: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(CITIES_STR), cities_kb())
+                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(EXTRA_CITIES_STR), cities_kb())
                 return
             cursor.execute("SELECT point_from FROM passengers WHERE user_id=?", (user_id,))
             (from_city,) = cursor.fetchone()
@@ -399,7 +400,7 @@ def handle_message(user_id, text, payload):
         if step == 'get_to_manual':
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Такого города нет. Выберите из кнопок или напишите один из: {}.".format(CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "❌ Такого города нет. Доступные для ввода города: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             cursor.execute("SELECT point_from FROM passengers WHERE user_id=?", (user_id,))
             (from_city,) = cursor.fetchone()
@@ -468,36 +469,36 @@ def handle_message(user_id, text, payload):
             if text == "✍️ Другой город":
                 cursor.execute("UPDATE passengers SET step='pkg_from_manual' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "Напишите название города из списка: {}.".format(CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "Напишите название города из списка: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(CITIES_STR), cities_kb())
+                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(EXTRA_CITIES_STR), cities_kb())
                 return
             cursor.execute("UPDATE passengers SET point_from=?, step='pkg_to' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Куда отправить посылку?\nВыберите из кнопок или напишите: {}.".format(CITIES_STR), cities_kb())
+            send_msg(user_id, "Куда отправить посылку?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'pkg_from_manual':
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Такого города нет. Выберите из кнопок или напишите один из: {}.".format(CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "❌ Такого города нет. Доступные для ввода города: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             cursor.execute("UPDATE passengers SET point_from=?, step='pkg_to' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Куда отправить посылку?\nВыберите из кнопок или напишите: {}.".format(CITIES_STR), cities_kb())
+            send_msg(user_id, "Куда отправить посылку?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'pkg_to':
             if text == "✍️ Другой город":
                 cursor.execute("UPDATE passengers SET step='pkg_to_manual' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "Напишите название города из списка: {}.".format(CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "Напишите название города из списка: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(CITIES_STR), cities_kb())
+                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(EXTRA_CITIES_STR), cities_kb())
                 return
             cursor.execute("SELECT point_from FROM passengers WHERE user_id=?", (user_id,))
             (from_city,) = cursor.fetchone()
@@ -512,7 +513,7 @@ def handle_message(user_id, text, payload):
         if step == 'pkg_to_manual':
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Такого города нет. Выберите из кнопок или напишите один из: {}.".format(CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "❌ Такого города нет. Доступные для ввода города: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             cursor.execute("SELECT point_from FROM passengers WHERE user_id=?", (user_id,))
             (from_city,) = cursor.fetchone()
