@@ -17,7 +17,7 @@ vk_session = VkApi(token=TOKEN)
 vk = vk_session.get_api()
 
 default_kb = "Сибай, Магнитогорск, Челябинск, Тюмень, Сургут, Новый Уренгой"
-default_extra = "Баймак, Кизильское, Агаповка, Пласт, Южноуральск, Екатеринбург, Баландино, Рощино, Тобольск, Пыть-Ях, Нефтеюганск, Ноябрьск, Губкинский, Пурпе, Тарко-Сале, Коротчаево"
+default_extra = "Баймак, Кизильское, Агаповка, Пласт, Южноуральск, Баландино, Рощино, Тобольск, Пыть-Ях, Нефтеюганск, Ноябрьск, Губкинский, Пурпе, Тарко-Сале, Коротчаево"
 
 CITIES_KB = [c.strip() for c in os.environ.get('CITIES_KB', default_kb).split(',') if c.strip()]
 EXTRA_CITIES = [c.strip() for c in os.environ.get('EXTRA_CITIES', default_extra).split(',') if c.strip()]
@@ -36,19 +36,132 @@ CITY_ALIASES = {
     "уренгой": "Новый Уренгой",
     "нур": "Новый Уренгой",
     "тарко сале": "Тарко-Сале",
-    "таркосале": "Тарко-Сале",
-    "екб": "Екатеринбург",
-    "екат": "Екатеринбург"
+    "таркосале": "Тарко-Сале"
 }
 
 SEATS = [
     "1 человек", "2 человека", "3 человека", "4 человека",
-    "5 человек", "6 человек", "7 человек", "8 человек",
+    "5 человек", "6 человек", "7-8 человек",
     "Легковая", "Минивэн"
 ]
 
-PHONE_RE = re.compile(r'^(\+7|7|8)\d{10}$')
+BASE_PRICES = {
+    frozenset(["Сибай", "Челябинск"]): (2000, 2000),
+    frozenset(["Магнитогорск", "Челябинск"]): (2000, 2000),
+    frozenset(["Баймак", "Челябинск"]): (2300, 2300),
 
+    frozenset(["Сибай", "Баландино"]): (2300, 2300),
+    frozenset(["Магнитогорск", "Баландино"]): (2300, 2300),
+    frozenset(["Баймак", "Баландино"]): (2600, 2600),
+
+    frozenset(["Сибай", "Тюмень"]): (4000, 4500),
+    frozenset(["Магнитогорск", "Тюмень"]): (4000, 4500),
+    frozenset(["Баймак", "Тюмень"]): (4300, 4800),
+
+    frozenset(["Сибай", "Тобольск"]): (5000, 5500),
+    frozenset(["Магнитогорск", "Тобольск"]): (5000, 5500),
+    frozenset(["Баймак", "Тобольск"]): (5300, 5800),
+
+    frozenset(["Сибай", "Пыть-Ях"]): (7000, 7500),
+    frozenset(["Магнитогорск", "Пыть-Ях"]): (7000, 7500),
+    frozenset(["Баймак", "Пыть-Ях"]): (7300, 7800),
+
+    frozenset(["Сибай", "Нефтеюганск"]): (7000, 7500),
+    frozenset(["Магнитогорск", "Нефтеюганск"]): (7000, 7500),
+    frozenset(["Баймак", "Нефтеюганск"]): (7300, 7800),
+
+    frozenset(["Сибай", "Сургут"]): (7500, 8000),
+    frozenset(["Магнитогорск", "Сургут"]): (7500, 8000),
+    frozenset(["Баймак", "Сургут"]): (7800, 8300),
+
+    frozenset(["Сибай", "Ноябрьск"]): (9000, 9500),
+    frozenset(["Магнитогорск", "Ноябрьск"]): (9000, 9500),
+    frozenset(["Баймак", "Ноябрьск"]): (9300, 9800),
+
+    frozenset(["Сибай", "Губкинский"]): (10000, 10500),
+    frozenset(["Магнитогорск", "Губкинский"]): (10000, 10500),
+    frozenset(["Баймак", "Губкинский"]): (10300, 10800),
+
+    frozenset(["Сибай", "Пурпе"]): (10000, 10500),
+    frozenset(["Магнитогорск", "Пурпе"]): (10000, 10500),
+    frozenset(["Баймак", "Пурпе"]): (10300, 10800),
+
+    frozenset(["Сибай", "Тарко-Сале"]): (10500, 11000),
+    frozenset(["Магнитогорск", "Тарко-Сале"]): (10500, 11000),
+    frozenset(["Баймак", "Тарко-Сале"]): (10800, 11300),
+
+    frozenset(["Сибай", "Новый Уренгой"]): (11000, 12000),
+    frozenset(["Магнитогорск", "Новый Уренгой"]): (11000, 12000),
+    frozenset(["Баймак", "Новый Уренгой"]): (11300, 12300),
+
+    frozenset(["Сибай", "Коротчаево"]): (11000, 12000),
+    frozenset(["Магнитогорск", "Коротчаево"]): (11000, 12000),
+    frozenset(["Баймак", "Коротчаево"]): (11300, 12300),
+
+    frozenset(["Челябинск", "Тюмень"]): (2000, 2200),
+    frozenset(["Челябинск", "Тобольск"]): (3000, 3500),
+    frozenset(["Челябинск", "Пыть-Ях"]): (5000, 5500),
+    frozenset(["Челябинск", "Нефтеюганск"]): (5000, 5500),
+    frozenset(["Челябинск", "Сургут"]): (5500, 6000),
+    frozenset(["Челябинск", "Ноябрьск"]): (7000, 7500),
+    frozenset(["Челябинск", "Губкинский"]): (8000, 8500),
+    frozenset(["Челябинск", "Пурпе"]): (8000, 8500),
+    frozenset(["Челябинск", "Новый Уренгой"]): (9000, 10000),
+    frozenset(["Челябинск", "Коротчаево"]): (9000, 10000),
+}
+
+def fmt_num(n):
+    return "{:,}".format(n).replace(",", " ")
+
+def format_range(low, high):
+    if low == high:
+        return "{} ₽".format(fmt_num(low))
+    return "{} – {} ₽".format(fmt_num(low), fmt_num(high))
+
+def get_route_price_hint(p_from, p_to):
+    pair = frozenset([p_from, p_to])
+    if pair == frozenset(["Сибай", "Баймак"]):
+        return "💰 Ориентир по прайсу: 300 ₽/место (попутно) или 1 200 ₽ за машину целиком."
+    if pair in BASE_PRICES:
+        low, high = BASE_PRICES[pair]
+        return "💰 Ориентир по прайсу: {} за 1 место.".format(format_range(low, high))
+    return ""
+
+def calculate_total_price(p_from, p_to, seats_str):
+    pair = frozenset([p_from, p_to])
+    if pair == frozenset(["Сибай", "Баймак"]):
+        if seats_str == "Легковая":
+            return "1 200 ₽ (машина целиком)"
+        if seats_str == "Минивэн":
+            return "от 1 800 ₽ (минивэн)"
+        if seats_str == "7-8 человек":
+            return "от 2 100 ₽ (минивэн)"
+        m = re.match(r'^(\d+)', seats_str)
+        if m:
+            cnt = int(m.group(1))
+            if cnt == 1:
+                return "300 ₽ (попутно) / 1 200 ₽ (машина)"
+            return "{} ₽ (попутно) / 1 200 ₽ (машина)".format(fmt_num(300 * cnt))
+        return "300 ₽/место (машина 1 200 ₽)"
+
+    if pair not in BASE_PRICES:
+        return "по договорённости с водителем"
+
+    low, high = BASE_PRICES[pair]
+    if seats_str == "Легковая":
+        return "{} (легковая, 4 места)".format(format_range(low * 4, high * 4))
+    if seats_str == "Минивэн":
+        return "{} (минивэн, 6–8 мест)".format(format_range(low * 6, high * 8))
+    if seats_str == "7-8 человек":
+        return format_range(low * 7, high * 8)
+
+    m = re.match(r'^(\d+)', seats_str)
+    if m:
+        cnt = int(m.group(1))
+        return format_range(low * cnt, high * cnt)
+    return format_range(low, high)
+
+PHONE_RE = re.compile(r'^(\+7|7|8)\d{10}$')
 
 def init_db():
     conn = sqlite3.connect("database.db")
@@ -85,9 +198,7 @@ def init_db():
     conn.commit()
     conn.close()
 
-
 init_db()
-
 
 def main_kb():
     kb = VkKeyboard(one_time=False, inline=True)
@@ -98,12 +209,10 @@ def main_kb():
     kb.add_button("🚗 Я водитель", color=VkKeyboardColor.POSITIVE)
     return kb.get_keyboard()
 
-
 def cancel_kb():
     kb = VkKeyboard(one_time=False, inline=True)
     kb.add_button("❌ Отмена", color=VkKeyboardColor.NEGATIVE)
     return kb.get_keyboard()
-
 
 def cities_kb():
     kb = VkKeyboard(one_time=False, inline=True)
@@ -116,25 +225,22 @@ def cities_kb():
     kb.add_button("❌ Отмена", color=VkKeyboardColor.NEGATIVE)
     return kb.get_keyboard()
 
-
 def seats_kb():
     kb = VkKeyboard(one_time=False, inline=True)
     kb.add_button("1 человек", color=VkKeyboardColor.SECONDARY)
     kb.add_button("2 человека", color=VkKeyboardColor.SECONDARY)
     kb.add_button("3 человека", color=VkKeyboardColor.SECONDARY)
-    kb.add_button("4 человека", color=VkKeyboardColor.SECONDARY)
     kb.add_line()
+    kb.add_button("4 человека", color=VkKeyboardColor.SECONDARY)
     kb.add_button("5 человек", color=VkKeyboardColor.SECONDARY)
     kb.add_button("6 человек", color=VkKeyboardColor.SECONDARY)
-    kb.add_button("7 человек", color=VkKeyboardColor.SECONDARY)
-    kb.add_button("8 человек", color=VkKeyboardColor.SECONDARY)
     kb.add_line()
+    kb.add_button("7-8 человек", color=VkKeyboardColor.SECONDARY)
     kb.add_button("Легковая", color=VkKeyboardColor.PRIMARY)
     kb.add_button("Минивэн", color=VkKeyboardColor.PRIMARY)
     kb.add_line()
     kb.add_button("❌ Отмена", color=VkKeyboardColor.NEGATIVE)
     return kb.get_keyboard()
-
 
 def confirm_kb():
     kb = VkKeyboard(one_time=False, inline=True)
@@ -142,7 +248,6 @@ def confirm_kb():
     kb.add_line()
     kb.add_button("❌ Отмена", color=VkKeyboardColor.NEGATIVE)
     return kb.get_keyboard()
-
 
 def passenger_actions_kb(order_id):
     kb = VkKeyboard(one_time=False, inline=True)
@@ -153,7 +258,6 @@ def passenger_actions_kb(order_id):
     kb.add_button("📩 Пожаловаться", color=VkKeyboardColor.PRIMARY, payload={"type": "complaint", "order_id": order_id})
     return kb.get_keyboard()
 
-
 def driver_actions_kb(order_id):
     kb = VkKeyboard(one_time=False, inline=True)
     kb.add_button("❌ Отказаться от заказа", color=VkKeyboardColor.NEGATIVE, payload={"type": "driver_cancel", "order_id": order_id})
@@ -161,16 +265,13 @@ def driver_actions_kb(order_id):
     kb.add_button("📩 Пожаловаться", color=VkKeyboardColor.PRIMARY, payload={"type": "complaint", "order_id": order_id})
     return kb.get_keyboard()
 
-
 def take_order_kb(order_id):
     kb = VkKeyboard(one_time=False, inline=True)
     kb.add_button("🎯 ВЗЯТЬ ЗАКАЗ", color=VkKeyboardColor.POSITIVE, payload={"type": "take_order", "order_id": order_id})
     return kb.get_keyboard()
 
-
 def send_msg(user_id, text, keyboard=None):
     vk.messages.send(user_id=user_id, message=text, random_id=get_random_id(), keyboard=keyboard)
-
 
 def normalize_city(text):
     t = text.strip().lower()
@@ -184,7 +285,6 @@ def normalize_city(text):
             return city
     return None
 
-
 def is_valid_date(text):
     clean_text = text.replace(" ", ".")
     match = re.match(r'^(\d{2})\.(\d{2})\.(\d{2,4})$', clean_text)
@@ -192,7 +292,6 @@ def is_valid_date(text):
         return False
     day, month = int(match.group(1)), int(match.group(2))
     return 1 <= day <= 31 and 1 <= month <= 12
-
 
 def is_valid_time(text):
     clean_text = text.replace(".", ":").replace(" ", ":").replace("-", ":")
@@ -202,14 +301,11 @@ def is_valid_time(text):
     hours, minutes = int(match.group(1)), int(match.group(2))
     return 0 <= hours <= 23 and 0 <= minutes <= 59
 
-
 def clean_phone(text):
     return text.replace(" ", "").replace("-", "")
 
-
 def valid_phone(text):
     return bool(PHONE_RE.match(clean_phone(text)))
-
 
 def broadcast_order(cursor, order_id):
     cursor.execute("SELECT order_type, point_from, point_to, seats, day, time FROM orders WHERE order_id = ?", (order_id,))
@@ -218,13 +314,28 @@ def broadcast_order(cursor, order_id):
         return
     o_type, p_from, p_to, p_seats, p_day, p_time = o
     if o_type == 'package':
-        order_text = "📦 НОВАЯ ПОСЫЛКА №{}!\n\n📍 Откуда: {}\n🎯 Куда: {}\n📦 Что везём: {}\n📅 Дата: {}\n🕐 Время: {}\n\n⚠️ Номер телефона будет доступен после нажатия кнопки!".format(
-            order_id, p_from, p_to, p_seats, p_day, p_time
-        )
+        order_text = (
+            "📦 НОВАЯ ПОСЫЛКА №{}!\n\n"
+            "📍 Откуда: {}\n"
+            "🎯 Куда: {}\n"
+            "📦 Что везём: {}\n"
+            "💰 Ориентир: 1 000 – 3 000 ₽ (по договорённости)\n"
+            "📅 Дата: {}\n"
+            "🕐 Время: {}\n\n"
+            "⚠️ Номер телефона будет доступен после нажатия кнопки!"
+        ).format(order_id, p_from, p_to, p_seats, p_day, p_time)
     else:
-        order_text = "📢 НОВЫЙ ЗАКАЗ №{}!\n\n📍 Откуда: {}\n🎯 Куда: {}\n👥 Детали: {}\n📅 Дата: {}\n🕐 Время: {}\n\n⚠️ Номер телефона будет доступен после нажатия кнопки!".format(
-            order_id, p_from, p_to, p_seats, p_day, p_time
-        )
+        price_str = calculate_total_price(p_from, p_to, p_seats)
+        order_text = (
+            "📢 НОВЫЙ ЗАКАЗ №{}!\n\n"
+            "📍 Откуда: {}\n"
+            "🎯 Куда: {}\n"
+            "👥 Детали: {}\n"
+            "💰 Ориентир по прайсу: {}\n"
+            "📅 Дата: {}\n"
+            "🕐 Время: {}\n\n"
+            "⚠️ Номер телефона будет доступен после нажатия кнопки!"
+        ).format(order_id, p_from, p_to, p_seats, price_str, p_day, p_time)
 
     cursor.execute("SELECT user_id FROM drivers WHERE user_id NOT IN (SELECT user_id FROM blacklist)")
     for (driver_id,) in cursor.fetchall():
@@ -232,7 +343,6 @@ def broadcast_order(cursor, order_id):
             send_msg(driver_id, order_text, take_order_kb(order_id))
         except Exception as e:
             print("Не удалось отправить заказ водителю {}: {}".format(driver_id, e))
-
 
 def handle_message(user_id, text, payload):
     conn = sqlite3.connect("database.db")
@@ -343,73 +453,83 @@ def handle_message(user_id, text, payload):
         if text == "🚕 Заказать" or text_lower in ["такси", "заказать"]:
             cursor.execute("INSERT OR REPLACE INTO passengers (user_id, step) VALUES (?, 'get_from')", (user_id,))
             conn.commit()
-            send_msg(user_id, "Откуда вы едете?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
+            send_msg(user_id, "Откуда вы едете?\nВыберите из кнопок или напишите попутный город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if text == "📦 Отправить посылку" or text_lower in ["посылка", "отправить посылку"]:
             cursor.execute("INSERT OR REPLACE INTO passengers (user_id, step) VALUES (?, 'pkg_from')", (user_id,))
             conn.commit()
-            send_msg(user_id, "Откуда отправить посылку?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
+            send_msg(user_id, "Откуда отправить посылку?\nВыберите из кнопок или напишите попутный город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'get_from':
             if text == "✍️ Другой город":
                 cursor.execute("UPDATE passengers SET step='get_from_manual' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "Напишите название города из списка: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "Напишите название попутного города без кнопки:\n{}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(EXTRA_CITIES_STR), cities_kb())
+                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(CITIES_STR), cities_kb())
                 return
             cursor.execute("UPDATE passengers SET point_from=?, step='get_to' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Куда вы едете?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
+            send_msg(user_id, "Куда вы едете?\nВыберите из кнопок или напишите попутный город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'get_from_manual':
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Такого города нет. Доступные для ввода города: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "❌ Такого города нет. Доступные города для ввода:\n{}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             cursor.execute("UPDATE passengers SET point_from=?, step='get_to' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Куда вы едете?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
+            send_msg(user_id, "Куда вы едете?\nВыберите из кнопок или напишите попутный город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'get_to':
             if text == "✍️ Другой город":
                 cursor.execute("UPDATE passengers SET step='get_to_manual' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "Напишите название города из списка: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "Напишите название попутного города без кнопки:\n{}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(EXTRA_CITIES_STR), cities_kb())
+                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(CITIES_STR), cities_kb())
                 return
             cursor.execute("SELECT point_from FROM passengers WHERE user_id=?", (user_id,))
-            (from_city,) = cursor.fetchone()
+            row = cursor.fetchone()
+            from_city = row[0] if row else None
             if city == from_city:
                 send_msg(user_id, "❌ Откуда и куда не могут совпадать. Вы уже едете из «{}». Выберите другой город:".format(from_city), cities_kb())
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='get_seats' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Сколько вас поедет?\nЕсли хотите заказать машину целиком — нажмите «Легковая» или «Минивэн».", seats_kb())
+            hint = get_route_price_hint(from_city, city)
+            msg = "Сколько вас поедет?\nЕсли хотите заказать машину целиком — нажмите «Легковая» или «Минивэн»."
+            if hint:
+                msg = "{}\n\n{}".format(hint, msg)
+            send_msg(user_id, msg, seats_kb())
             return
 
         if step == 'get_to_manual':
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Такого города нет. Доступные для ввода города: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "❌ Такого города нет. Доступные города для ввода:\n{}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             cursor.execute("SELECT point_from FROM passengers WHERE user_id=?", (user_id,))
-            (from_city,) = cursor.fetchone()
+            row = cursor.fetchone()
+            from_city = row[0] if row else None
             if city == from_city:
                 send_msg(user_id, "❌ Откуда и куда не могут совпадать. Вы уже едете из «{}».".format(from_city), keyboard=cancel_kb())
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='get_seats' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Сколько вас поедет?\nЕсли хотите заказать машину целиком — нажмите «Легковая» или «Минивэн».", seats_kb())
+            hint = get_route_price_hint(from_city, city)
+            msg = "Сколько вас поедет?\nЕсли хотите заказать машину целиком — нажмите «Легковая» или «Минивэн»."
+            if hint:
+                msg = "{}\n\n{}".format(hint, msg)
+            send_msg(user_id, msg, seats_kb())
             return
 
         if step == 'get_seats':
@@ -418,7 +538,7 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET seats=?, step='get_day' WHERE user_id=?", (text, user_id))
             conn.commit()
-            send_msg(user_id, "КОГДА ВЫ ХОТИТЕ ПОЕХАТЬ?\nНапишите дату (например: 12.11.2026 или 12 11 2026):", keyboard=cancel_kb())
+            send_msg(user_id, "📅 КОГДА ВЫ ХОТИТЕ ПОЕХАТЬ?\nНапишите дату (например: 12.11.2026 или 12 11 2026):", keyboard=cancel_kb())
             return
 
         if step == 'get_day':
@@ -427,7 +547,7 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET day=?, step='get_time' WHERE user_id=?", (text, user_id))
             conn.commit()
-            send_msg(user_id, "ВО СКОЛЬКО?\nНапишите время (например: 09:00, 9.00 или 9 00):", keyboard=cancel_kb())
+            send_msg(user_id, "🕐 ВО СКОЛЬКО?\nНапишите время (например: 09:00, 9.00 или 9 00):", keyboard=cancel_kb())
             return
 
         if step == 'get_time':
@@ -436,7 +556,7 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET time=?, step='get_phone' WHERE user_id=?", (text, user_id))
             conn.commit()
-            send_msg(user_id, "ВВЕДИТЕ НОМЕР ТЕЛЕФОНА в формате +7XXXXXXXXXX или 8XXXXXXXXXX:", keyboard=cancel_kb())
+            send_msg(user_id, "📱 ВВЕДИТЕ НОМЕР ТЕЛЕФОНА в формате +7XXXXXXXXXX или 8XXXXXXXXXX:", keyboard=cancel_kb())
             return
 
         if step == 'get_phone':
@@ -461,7 +581,8 @@ def handle_message(user_id, text, payload):
                 conn.commit()
                 cursor.execute("UPDATE passengers SET step='main_menu' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "🎉 Заказ отправлен водителям! Ждите звонка.", main_kb())
+                total_str = calculate_total_price(p_from, p_to, p_seats)
+                send_msg(user_id, "🎉 Заказ отправлен водителям! Ждите звонка.\n💰 Ориентировочная стоимость: {}".format(total_str), main_kb())
                 broadcast_order(cursor, oid)
             return
 
@@ -469,66 +590,78 @@ def handle_message(user_id, text, payload):
             if text == "✍️ Другой город":
                 cursor.execute("UPDATE passengers SET step='pkg_from_manual' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "Напишите название города из списка: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "Напишите название попутного города без кнопки:\n{}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(EXTRA_CITIES_STR), cities_kb())
+                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(CITIES_STR), cities_kb())
                 return
             cursor.execute("UPDATE passengers SET point_from=?, step='pkg_to' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Куда отправить посылку?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
+            send_msg(user_id, "Куда отправить посылку?\nВыберите из кнопок или напишите попутный город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'pkg_from_manual':
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Такого города нет. Доступные для ввода города: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "❌ Такого города нет. Доступные города для ввода:\n{}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             cursor.execute("UPDATE passengers SET point_from=?, step='pkg_to' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Куда отправить посылку?\nВыберите из кнопок или напишите другой город: {}.".format(EXTRA_CITIES_STR), cities_kb())
+            send_msg(user_id, "Куда отправить посылку?\nВыберите из кнопок или напишите попутный город: {}.".format(EXTRA_CITIES_STR), cities_kb())
             return
 
         if step == 'pkg_to':
             if text == "✍️ Другой город":
                 cursor.execute("UPDATE passengers SET step='pkg_to_manual' WHERE user_id=?", (user_id,))
                 conn.commit()
-                send_msg(user_id, "Напишите название города из списка: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "Напишите название попутного города без кнопки:\n{}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(EXTRA_CITIES_STR), cities_kb())
+                send_msg(user_id, "❌ Выберите город из кнопок или напишите один из: {}.".format(CITIES_STR), cities_kb())
                 return
             cursor.execute("SELECT point_from FROM passengers WHERE user_id=?", (user_id,))
-            (from_city,) = cursor.fetchone()
+            row = cursor.fetchone()
+            from_city = row[0] if row else None
             if city == from_city:
                 send_msg(user_id, "❌ Откуда и куда не могут совпадать. Вы уже отправляете из «{}». Выберите другой город:".format(from_city), cities_kb())
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='pkg_desc' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):", keyboard=cancel_kb())
+            send_msg(
+                user_id,
+                "💰 Посылки на Север: конверт — 1 000–1 500 ₽, сумка/коробка — 2 000–3 000 ₽.\n\n"
+                "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):",
+                keyboard=cancel_kb()
+            )
             return
 
         if step == 'pkg_to_manual':
             city = normalize_city(text)
             if not city:
-                send_msg(user_id, "❌ Такого города нет. Доступные для ввода города: {}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
+                send_msg(user_id, "❌ Такого города нет. Доступные города для ввода:\n{}.".format(EXTRA_CITIES_STR), keyboard=cancel_kb())
                 return
             cursor.execute("SELECT point_from FROM passengers WHERE user_id=?", (user_id,))
-            (from_city,) = cursor.fetchone()
+            row = cursor.fetchone()
+            from_city = row[0] if row else None
             if city == from_city:
                 send_msg(user_id, "❌ Откуда и куда не могут совпадать. Вы уже отправляете из «{}».".format(from_city), keyboard=cancel_kb())
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='pkg_desc' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(user_id, "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):", keyboard=cancel_kb())
+            send_msg(
+                user_id,
+                "💰 Посылки на Север: конверт — 1 000–1 500 ₽, сумка/коробка — 2 000–3 000 ₽.\n\n"
+                "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):",
+                keyboard=cancel_kb()
+            )
             return
 
         if step == 'pkg_desc':
             cursor.execute("UPDATE passengers SET seats=?, step='pkg_date' WHERE user_id=?", (text, user_id))
             conn.commit()
-            send_msg(user_id, "КОГДА ОТПРАВИТЬ?\nНапишите дату (например: 12.11.2026):", keyboard=cancel_kb())
+            send_msg(user_id, "📅 КОГДА ОТПРАВИТЬ?\nНапишите дату (например: 12.11.2026):", keyboard=cancel_kb())
             return
 
         if step == 'pkg_date':
@@ -537,7 +670,7 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET day=?, step='pkg_time' WHERE user_id=?", (text, user_id))
             conn.commit()
-            send_msg(user_id, "ВО СКОЛЬКО?\nНапишите время (например: 09:00):", keyboard=cancel_kb())
+            send_msg(user_id, "🕐 ВО СКОЛЬКО?\nНапишите время (например: 09:00):", keyboard=cancel_kb())
             return
 
         if step == 'pkg_time':
@@ -546,7 +679,7 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET time=?, step='pkg_phone' WHERE user_id=?", (text, user_id))
             conn.commit()
-            send_msg(user_id, "ВВЕДИТЕ НОМЕР ТЕЛЕФОНА для связи в формате +7XXXXXXXXXX или 8XXXXXXXXXX:", keyboard=cancel_kb())
+            send_msg(user_id, "📱 ВВЕДИТЕ НОМЕР ТЕЛЕФОНА для связи в формате +7XXXXXXXXXX или 8XXXXXXXXXX:", keyboard=cancel_kb())
             return
 
         if step == 'pkg_phone':
@@ -586,7 +719,6 @@ def handle_message(user_id, text, payload):
 
     finally:
         conn.close()
-
 
 if __name__ == "__main__":
     print("Бот запущен...")
