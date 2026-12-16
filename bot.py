@@ -36,68 +36,55 @@ CITY_ALIASES = {
     "уренгой": "Новый Уренгой",
     "нур": "Новый Уренгой",
     "тарко сале": "Тарко-Сале",
-    "таркосале": "Тарко-Сале"
+    "таркосале": "Тарко-Сале",
 }
 
 SEATS = [
     "1 человек", "2 человека", "3 человека", "4 человека",
     "5 человек", "6 человек", "7-8 человек",
-    "Легковая", "Минивэн"
+    "Легковая", "Минивэн",
 ]
 
 BASE_PRICES = {
     frozenset(["Сибай", "Челябинск"]): 2000,
     frozenset(["Магнитогорск", "Челябинск"]): 2000,
     frozenset(["Баймак", "Челябинск"]): 2300,
-
     frozenset(["Сибай", "Баландино"]): 2300,
     frozenset(["Магнитогорск", "Баландино"]): 2300,
     frozenset(["Баймак", "Баландино"]): 2600,
-
     frozenset(["Сибай", "Тюмень"]): 4000,
     frozenset(["Магнитогорск", "Тюмень"]): 4000,
     frozenset(["Баймак", "Тюмень"]): 4300,
-
     frozenset(["Сибай", "Тобольск"]): 5000,
     frozenset(["Магнитогорск", "Тобольск"]): 5000,
     frozenset(["Баймак", "Тобольск"]): 5300,
-
     frozenset(["Сибай", "Пыть-Ях"]): 7000,
     frozenset(["Магнитогорск", "Пыть-Ях"]): 7000,
     frozenset(["Баймак", "Пыть-Ях"]): 7300,
-
     frozenset(["Сибай", "Нефтеюганск"]): 7000,
     frozenset(["Магнитогорск", "Нефтеюганск"]): 7000,
     frozenset(["Баймак", "Нефтеюганск"]): 7300,
-
     frozenset(["Сибай", "Сургут"]): 7500,
     frozenset(["Магнитогорск", "Сургут"]): 7500,
     frozenset(["Баймак", "Сургут"]): 7800,
-
     frozenset(["Сибай", "Ноябрьск"]): 9000,
     frozenset(["Магнитогорск", "Ноябрьск"]): 9000,
     frozenset(["Баймак", "Ноябрьск"]): 9300,
-
     frozenset(["Сибай", "Губкинский"]): 10000,
     frozenset(["Магнитогорск", "Губкинский"]): 10000,
     frozenset(["Баймак", "Губкинский"]): 10300,
-
     frozenset(["Сибай", "Пурпе"]): 10000,
     frozenset(["Магнитогорск", "Пурпе"]): 10000,
     frozenset(["Баймак", "Пурпе"]): 10300,
-
     frozenset(["Сибай", "Тарко-Сале"]): 10500,
     frozenset(["Магнитогорск", "Тарко-Сале"]): 10500,
     frozenset(["Баймак", "Тарко-Сале"]): 10800,
-
     frozenset(["Сибай", "Новый Уренгой"]): 11000,
     frozenset(["Магнитогорск", "Новый Уренгой"]): 11000,
     frozenset(["Баймак", "Новый Уренгой"]): 11300,
-
     frozenset(["Сибай", "Коротчаево"]): 11000,
     frozenset(["Магнитогорск", "Коротчаево"]): 11000,
     frozenset(["Баймак", "Коротчаево"]): 11300,
-
     frozenset(["Челябинск", "Тюмень"]): 2000,
     frozenset(["Челябинск", "Тобольск"]): 3000,
     frozenset(["Челябинск", "Пыть-Ях"]): 5000,
@@ -138,10 +125,8 @@ def calculate_total_price(p_from, p_to, seats_str):
                 return "300 ₽ (попутно) / 1 200 ₽ (машина)"
             return "{} ₽ (попутно) / 1 200 ₽ (машина)".format(fmt_num(300 * cnt))
         return "300 ₽/место (машина 1 200 ₽)"
-
     if pair not in BASE_PRICES:
         return "по договорённости с водителем"
-
     price = BASE_PRICES[pair]
     if seats_str == "Легковая":
         return "{} ₽ (легковая, 4 места)".format(fmt_num(price * 4))
@@ -149,7 +134,6 @@ def calculate_total_price(p_from, p_to, seats_str):
         return "от {} ₽ (минивэн, 6–8 мест)".format(fmt_num(price * 6))
     if seats_str == "7-8 человек":
         return "{} – {} ₽".format(fmt_num(price * 7), fmt_num(price * 8))
-
     m = re.match(r'^(\d+)', seats_str)
     if m:
         cnt = int(m.group(1))
@@ -165,29 +149,15 @@ def init_db():
     cursor.execute("CREATE TABLE IF NOT EXISTS blacklist (user_id INTEGER PRIMARY KEY)")
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS passengers (
-            user_id INTEGER PRIMARY KEY,
-            step TEXT,
-            point_from TEXT,
-            point_to TEXT,
-            seats TEXT,
-            day TEXT,
-            time TEXT,
-            phone TEXT
+            user_id INTEGER PRIMARY KEY, step TEXT, point_from TEXT, point_to TEXT,
+            seats TEXT, day TEXT, time TEXT, phone TEXT
         )
     """)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS orders (
-            order_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            passenger_id INTEGER,
-            order_type TEXT,
-            point_from TEXT,
-            point_to TEXT,
-            seats TEXT,
-            day TEXT,
-            time TEXT,
-            phone TEXT,
-            status TEXT,
-            driver_id INTEGER
+            order_id INTEGER PRIMARY KEY AUTOINCREMENT, passenger_id INTEGER,
+            order_type TEXT, point_from TEXT, point_to TEXT, seats TEXT, 
+            day TEXT, time TEXT, phone TEXT, status TEXT, driver_id INTEGER
         )
     """)
     conn.commit()
@@ -302,12 +272,34 @@ def clean_phone(text):
 def valid_phone(text):
     return bool(PHONE_RE.match(clean_phone(text)))
 
+def parse_order_date(day_str):
+    from datetime import date
+    clean = day_str.strip().replace(" ", ".").replace("-", ".")
+    match = re.match(r'^(\d{2})\.(\d{2})\.(\d{2,4})$', clean)
+    if not match:
+        return None
+    day, month, year = int(match.group(1)), int(match.group(2)), int(match.group(3))
+    if year < 100:
+        year += 2000
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
 def broadcast_order(cursor, order_id):
+    from datetime import date
     cursor.execute("SELECT order_type, point_from, point_to, seats, day, time FROM orders WHERE order_id = ?", (order_id,))
     o = cursor.fetchone()
     if not o:
         return
     o_type, p_from, p_to, p_seats, p_day, p_time = o
+
+    order_date = parse_order_date(p_day)
+    if order_date and order_date < date.today():
+        print("Заказ №{} на {} просрочен, не рассылаю.".format(order_id, p_day))
+        cursor.execute("UPDATE orders SET status='expired' WHERE order_id=?", (order_id,))
+        return
+
     if o_type == 'package':
         order_text = (
             "📦 НОВАЯ ПОСЫЛКА №{}!\n\n"
@@ -429,8 +421,7 @@ def handle_message(user_id, text, payload):
 
         cursor.execute("SELECT step FROM passengers WHERE user_id = ?", (user_id,))
         res = cursor.fetchone()
-        (step,) = res if res else ('main_menu',)
-
+        step = res[0] if res else 'main_menu'
         text_lower = text.lower().strip()
 
         if text == "❌ Отмена" or text_lower in ["отмена", "меню", "главное меню", "привет", "старт", "начать"]:
@@ -624,12 +615,7 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='pkg_desc' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(
-                user_id,
-                "💰 Посылки на Север: конверт — 1 000 ₽, сумка/коробка — 2 000 ₽.\n\n"
-                "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):",
-                keyboard=cancel_kb()
-            )
+            send_msg(user_id, "💰 Посылки на Север: конверт — 1 000 ₽, сумка/коробка — 2 000 ₽.\n\nЧто везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):", keyboard=cancel_kb())
             return
 
         if step == 'pkg_to_manual':
@@ -645,12 +631,7 @@ def handle_message(user_id, text, payload):
                 return
             cursor.execute("UPDATE passengers SET point_to=?, step='pkg_desc' WHERE user_id=?", (city, user_id))
             conn.commit()
-            send_msg(
-                user_id,
-                "💰 Посылки на Север: конверт — 1 000 ₽, сумка/коробка — 2 000 ₽.\n\n"
-                "Что везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):",
-                keyboard=cancel_kb()
-            )
+            send_msg(user_id, "💰 Посылки на Север: конверт — 1 000 ₽, сумка/коробка — 2 000 ₽.\n\nЧто везём? (Напишите кратко: документы, запчасти, гостинцы и т.д.):", keyboard=cancel_kb())
             return
 
         if step == 'pkg_desc':
@@ -711,7 +692,6 @@ def handle_message(user_id, text, payload):
             return
 
         send_msg(user_id, "Выберите действие:", main_kb())
-
     finally:
         conn.close()
 
