@@ -4,6 +4,7 @@ import time
 import sqlite3
 import json
 import requests
+from datetime import date
 from vk_api import VkApi
 from vk_api.utils import get_random_id
 from vk_api.bot_longpoll import VkBotLongPoll, VkBotEventType
@@ -250,13 +251,21 @@ def normalize_city(text):
             return city
     return None
 
+# 🔴 ПАТЧ 1: усиленная проверка даты при вводе пассажиром.
+# Теперь проверяет: формат, существование даты (31.02 не пройдёт), и что дата >= сегодня.
 def is_valid_date(text):
     clean_text = text.replace(" ", ".")
     match = re.match(r'^(\d{2})\.(\d{2})\.(\d{2,4})$', clean_text)
     if not match:
         return False
-    day, month = int(match.group(1)), int(match.group(2))
-    return 1 <= day <= 31 and 1 <= month <= 12
+    day, month, year = int(match.group(1)), int(match.group(2)), int(match.group(3))
+    if year < 100:
+        year += 2000
+    try:
+        d = date(year, month, day)
+    except ValueError:
+        return False  # несуществующая дата (31.02 и т.п.)
+    return d >= date.today()  # прошлое — не принимаем
 
 def is_valid_time(text):
     clean_text = text.replace(".", ":").replace(" ", ":").replace("-", ":")
@@ -273,7 +282,6 @@ def valid_phone(text):
     return bool(PHONE_RE.match(clean_phone(text)))
 
 def parse_order_date(day_str):
-    from datetime import date
     clean = day_str.strip().replace(" ", ".").replace("-", ".")
     match = re.match(r'^(\d{2})\.(\d{2})\.(\d{2,4})$', clean)
     if not match:
@@ -287,15 +295,19 @@ def parse_order_date(day_str):
         return None
 
 def broadcast_order(cursor, order_id):
-    from datetime import date
     cursor.execute("SELECT order_type, point_from, point_to, seats, day, time FROM orders WHERE order_id = ?", (order_id,))
     o = cursor.fetchone()
     if not o:
         return
     o_type, p_from, p_to, p_seats, p_day, p_time = o
 
+    # 🔴 ПАТЧ 2: fail-safe. Нераспарсенная дата -> не рассылаем.
     order_date = parse_order_date(p_day)
-    if order_date and order_date < date.today():
+    if order_date is None:
+        print("Заказ №{}: не удалось распарсить дату '{}', не рассылаю.".format(order_id, p_day))
+        cursor.execute("UPDATE orders SET status='expired' WHERE order_id=?", (order_id,))
+        return
+    if order_date < date.today():
         print("Заказ №{} на {} просрочен, не рассылаю.".format(order_id, p_day))
         cursor.execute("UPDATE orders SET status='expired' WHERE order_id=?", (order_id,))
         return
@@ -351,10 +363,19 @@ def handle_message(user_id, text, payload):
             oid = payload.get("order_id")
 
             if ptype == "take_order":
-                cursor.execute("SELECT passenger_id, order_type, point_from, point_to, phone, status, driver_id FROM orders WHERE order_id = ?", (oid,))
+                # 🔴 ПАТЧ 3: при взятии проверяем актуальность заказа по дате.
+                cursor.execute("SELECT passenger_id, order_type, point_from, point_to, phone, status, driver_id, day FROM orders WHERE order_id = ?", (oid,))
                 o = cursor.fetchone()
                 if o:
-                    p_id, o_type, p_from, p_to, p_phone, status, cur_drv = o
+                    p_id, o_type, p_from, p_to, p_phone, status, cur_drv, p_day = o
+
+                    order_date = parse_order_date(p_day)
+                    if order_date is None or order_date < date.today():
+                        cursor.execute("UPDATE orders SET status='expired' WHERE order_id=?", (oid,))
+                        conn.commit()
+                        send_msg(user_id, "❌ Заказ №{} уже устарел (дата поездки: {}). Он больше не актуален.".format(oid, p_day), main_kb())
+                        return
+
                     if status == "active":
                         cursor.execute("UPDATE orders SET status='taken', driver_id=? WHERE order_id=?", (user_id, oid))
                         conn.commit()
@@ -528,8 +549,9 @@ def handle_message(user_id, text, payload):
             return
 
         if step == 'get_day':
+            # 🔴 ПАТЧ 1: текст ошибки уточнён — теперь говорит про существующую и не раньше сегодняшней.
             if not is_valid_date(text):
-                send_msg(user_id, "❌ Неверный формат или несуществующая дата. Введите как ДД.ММ.ГГГГ (например: 12.11.2026):", keyboard=cancel_kb())
+                send_msg(user_id, "❌ Неверная дата. Введите существующую дату не раньше сегодняшней в формате ДД.ММ.ГГГГ (например: 16.12.2026):", keyboard=cancel_kb())
                 return
             cursor.execute("UPDATE passengers SET day=?, step='get_time' WHERE user_id=?", (text, user_id))
             conn.commit()
@@ -641,8 +663,9 @@ def handle_message(user_id, text, payload):
             return
 
         if step == 'pkg_date':
+            # 🔴 ПАТЧ 1: текст ошибки уточнён.
             if not is_valid_date(text):
-                send_msg(user_id, "❌ Неверный формат или несуществующая дата. Введите как ДД.ММ.ГГГГ (например: 12.11.2026):", keyboard=cancel_kb())
+                send_msg(user_id, "❌ Неверная дата. Введите существующую дату не раньше сегодняшней в формате ДД.ММ.ГГГГ (например: 16.12.2026):", keyboard=cancel_kb())
                 return
             cursor.execute("UPDATE passengers SET day=?, step='pkg_time' WHERE user_id=?", (text, user_id))
             conn.commit()
